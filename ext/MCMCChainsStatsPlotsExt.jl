@@ -56,4 +56,17 @@ function StatsPlots.cornerplot!(
     return StatsPlots.cornerplot!(p, data; _corner_kwargs(labels, kwargs)...)
 end
 
+if isdefined(MCMCChains, :SamplingOutputChains)
+    StatsPlots.cornerplot(chain::SamplingOutputChains, args...; kwargs...) =
+        StatsPlots.cornerplot(Chains(chain), args...; kwargs...)
+    StatsPlots.cornerplot!(chain::SamplingOutputChains, args...; kwargs...) =
+        StatsPlots.cornerplot!(Chains(chain), args...; kwargs...)
+    StatsPlots.cornerplot!(
+        p::StatsPlots.Plots.Plot,
+        chain::SamplingOutputChains,
+        args...;
+        kwargs...,
+    ) = StatsPlots.cornerplot!(p, Chains(chain), args...; kwargs...)
+end
+
 end

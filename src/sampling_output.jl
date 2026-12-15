@@ -12,6 +12,11 @@ or chains wraps a view of the samples, and `range` returns their original iterat
 Saved sampler states still refer to the end of each original run.
 Use `AbstractMCMC.chainscat` to combine chains with matching iteration numbers.
 
+Use `summarystats`, `describe` and `quantile` to summarize draws, or use `plot` and
+`cornerplot` with StatsPlots. These operations build a numeric `Chains` from the draws
+using `Chains(chain)`. Named tuple draws support real values, missing values and
+fixed-length vectors of them. Other draw types use their conversion to `Chains`.
+
 ```jldoctest
 julia> using AbstractMCMC: SamplingOutput
 
@@ -56,3 +61,45 @@ end
 
 AbstractMCMC.chainsstack(chains::AbstractVector{<:SamplingOutputChains}) =
     AbstractMCMC.chainscat(chains...)
+
+function Base.show(io::IO, ::MIME"text/plain", chain::SamplingOutputChains)
+    niter, nchains = size(chain)
+    println(io, "SamplingOutputChains ($niter draws per chain, $nchains chains)")
+    print(io, "Iterations: ")
+    show(IOContext(io, :limit => true), range(chain))
+    print(io, "\nUse `describe(chain)` for summary statistics and quantiles.")
+    return nothing
+end
+
+function Chains(chain::SamplingOutputChains)
+    isempty(chain.output.samples) && throw(ArgumentError("the chain has no draws"))
+    return _numeric_chain(chain.output)
+end
+
+_numeric_chain(output::SamplingOutput) = convert(Chains, output)
+
+function _numeric_chain(output::SamplingOutput{<:NamedTuple})
+    niter, nchains = size(output)
+    stats = output.sampling_stats
+    info = (;
+        start_time = map(s -> ismissing(s) ? missing : s.start, stats),
+        stop_time = map(s -> ismissing(s) ? missing : s.stop, stats),
+    )
+    empty_chain = Chains(
+        Array{Union{}}(undef, niter, 0, nchains),
+        Symbol[];
+        iterations = Int.(output.iterations),
+        info,
+    )
+    return hcat(empty_chain, output.samples)
+end
+
+summarystats(chain::SamplingOutputChains; kwargs...) =
+    summarystats(Chains(chain); kwargs...)
+quantile(chain::SamplingOutputChains; kwargs...) = quantile(Chains(chain); kwargs...)
+DataAPI.describe(io::IO, chain::SamplingOutputChains; kwargs...) =
+    DataAPI.describe(io, Chains(chain); kwargs...)
+DataAPI.describe(chain::SamplingOutputChains; kwargs...) =
+    DataAPI.describe(stdout, chain; kwargs...)
+
+@recipe f(chain::SamplingOutputChains, parameters = Int[]) = Chains(chain), parameters

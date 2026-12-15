@@ -1,5 +1,9 @@
 # MCMCChains Changelog
 
+## Unreleased
+
+- `SamplingOutputChains` supports `describe`, `summarystats`, `quantile` and the StatsPlots `plot` and `cornerplot` recipes.
+
 ## 8.1.0
 
 - `SamplingOutputChains` wraps a `SamplingOutput` and preserves structured draws and iteration numbers when sliced. Requires AbstractMCMC 5.18 or later.

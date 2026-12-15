@@ -1,4 +1,5 @@
 import AbstractMCMC
+import StatsPlots
 
 @testset "SamplingOutputChains" begin
     if pkgversion(AbstractMCMC) >= v"5.18.0"
@@ -14,6 +15,16 @@ import AbstractMCMC
         parts = [chain[:, 1], chain[:, 2]]
         @test AbstractMCMC.chainscat(parts...) isa SamplingOutputChains
         @test AbstractMCMC.chainsstack(parts) isa SamplingOutputChains
+
+        draws = [(x = Float64(i + j),) for i = 1:20, j = 1:2]
+        chain =
+            SamplingOutputChains(AbstractMCMC.SamplingOutput(draws; iterations = 3:2:41))
+        rows = [1; 2:2:20]
+        selected = chain[rows, 2]
+        @test summarystats(selected).nt.mean == [mean(getproperty.(draws[rows, 2], :x))]
+        @test occursin("11 draws per chain", sprint(show, MIME"text/plain"(), selected))
+        trace = StatsPlots.plot(selected, :x; seriestype = :traceplot)
+        @test first(trace.series_list)[:x] == (3:2:41)[rows]
     else
         @test !isdefined(MCMCChains, :SamplingOutputChains)
     end
