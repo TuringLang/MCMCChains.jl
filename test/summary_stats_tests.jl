@@ -9,6 +9,15 @@ using AxisArrays: Axis, AxisArray
     chn = Chains(values, [:a, :b])
     pooled = vcat(values[:, :, 1], values[:, :, 2])
 
+    @testset "summary quantiles" begin
+        q = [0.025, 0.5, 0.975]
+        summary = summarystats(chn; q)
+        quantiles = quantile(chn; q)
+        for col in names(quantiles)[2:end]
+            @test summary.nt[col] == quantiles.nt[col]
+        end
+    end
+
     @testset "var and std" begin
         for (f, column) in ((var, :var), (std, :std))
             @test f(chn) isa ChainDataFrame

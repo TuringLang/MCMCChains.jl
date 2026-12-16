@@ -1,5 +1,15 @@
 # Summarize
 
+Use `summarystats` with `q` to show posterior estimates, quantiles and convergence
+diagnostics in one table. For the median and a 95% equal-tailed credible interval:
+
+```@example summary
+using MCMCChains, Random
+chain = Chains(randn(Xoshiro(42), 500, 2, 4), [:a, :b])
+stats = summarystats(chain; q = [0.025, 0.5, 0.975])
+show(IOContext(stdout, :displaysize => (24, 140)), MIME"text/plain"(), stats) # hide
+```
+
 ## Extract summary values
 
 `mean(chn)` and `summarystats(chn)` return a `ChainDataFrame` with parameter names in the `parameters` column:

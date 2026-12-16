@@ -284,13 +284,7 @@ function quantile(
     append_chains = true,
     kwargs...,
 )
-    # compute quantiles
-    funs = Function[]
-    func_names = @. Symbol(100 * q, :%)
-    for i in q
-        push!(funs, x -> quantile(cskip(x), i))
-    end
-
+    funs, func_names = _quantile_summary(q)
     return summarize(
         chains,
         funs...;
@@ -301,12 +295,18 @@ function quantile(
     )
 end
 
+function _quantile_summary(q)
+    funs = [x -> quantile(cskip(x), p) for p in q]
+    func_names = @. Symbol(100 * q, :%)
+    return funs, func_names
+end
 
 """
     function summarystats(
         chains;
         sections = _default_sections(chains),
-        append_chains= true,
+        append_chains = true,
+        q = Float64[],
         autocov_method::AbstractAutocovMethod = AutocovMethod(),
         maxlag = 250,
         kwargs...
@@ -314,6 +314,8 @@ end
 
 Compute the mean, standard deviation, Monte Carlo standard error, bulk- and tail- effective
 sample size, and ``\\widehat{R}`` diagnostic for each parameter in the chain.
+Pass quantile probabilities as `q`, such as `q = [0.025, 0.5, 0.975]` for the median and
+the bounds of a 95% equal-tailed credible interval.
 
 Setting `append_chains=false` will return a vector of dataframes containing the summary
 statistics for each chain.
@@ -324,14 +326,15 @@ function summarystats(
     chains::Chains;
     sections = _default_sections(chains),
     append_chains::Bool = true,
+    q::AbstractVector = Float64[],
     autocov_method::MCMCDiagnosticTools.AbstractAutocovMethod = AutocovMethod(),
     maxlag = 250,
     name = "Summary Statistics",
     kwargs...,
 )
-    # Store everything.
-    funs = [mean ∘ cskip, std ∘ cskip]
-    func_names = [:mean, :std]
+    quantile_funs, quantile_names = _quantile_summary(q)
+    funs = [mean ∘ cskip, std ∘ cskip, quantile_funs...]
+    func_names = [:mean, :std, quantile_names...]
 
     # Subset the chain.
     _chains = Chains(chains, _clean_sections(chains, sections))

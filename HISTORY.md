@@ -1,5 +1,9 @@
 # MCMCChains Changelog
 
+## 8.1.1
+
+- `summarystats` accepts `q` to show posterior quantiles and diagnostics in the same table.
+
 ## 8.1.0
 
 - `SamplingOutputChains` wraps a `SamplingOutput` and preserves structured draws and iteration numbers when sliced. Requires AbstractMCMC 5.18 or later.
