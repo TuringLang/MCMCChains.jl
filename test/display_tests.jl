@@ -4,10 +4,15 @@
     chn = Chains(rand(100, 2, 2), [:a, :b])
     function render(; context_digits = nothing, kwargs...)
         io = IOBuffer()
-        output = context_digits === nothing ? io : IOContext(io, :digits => context_digits)
+        context = IOContext(io, :displaysize => (24, 120))
+        output =
+            context_digits === nothing ? context :
+            IOContext(context, :digits => context_digits)
         describe(output, chn; kwargs...)
         return String(take!(io))
     end
+    per_chain = render(append_chains = false)
+    @test count("ess_tail", per_chain) == count("50.0%", per_chain) == 2
     @test render(digits = 2) != render()
     @test render(context_digits = 2) == render(digits = 2)
     @test render(context_digits = 3, digits = 1) == render(context_digits = 1)
