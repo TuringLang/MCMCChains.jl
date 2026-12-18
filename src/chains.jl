@@ -896,6 +896,24 @@ AbstractMCMC.chainsstack(c::AbstractVector{<:Chains}) = AbstractMCMC.chainscat(c
 
 _cat(dim::Int, cs::Chains...) = _cat(Val(dim), cs...)
 
+function _check_same_names(nms1, nms2)
+    nms1 == nms2 && return nothing
+    differing = symdiff(nms1, nms2)
+    if isempty(differing)
+        throw(ArgumentError("chain names differ: the parameters are in a different order"))
+    end
+    shown = join(first(differing, 10), ", ")
+    if length(differing) > 10
+        shown *= ", ... ($(length(differing)) in total)"
+    end
+    throw(
+        ArgumentError(
+            "chain names differ: these parameters are not in all chains: $shown. " *
+            "This can happen when the number of parameters in a model is random.",
+        ),
+    )
+end
+
 function _cat(::Val{1}, c1::Chains, args::Chains...)
     # check inputs
     lastiter = last(c1)
@@ -904,7 +922,7 @@ function _cat(::Val{1}, c1::Chains, args::Chains...)
         lastiter = last(c)
     end
     nms = names(c1)
-    all(c -> names(c) == nms, args) || throw(ArgumentError("chain names differ"))
+    foreach(c -> _check_same_names(nms, names(c)), args)
     chns = chains(c1)
     all(c -> chains(c) == chns, args) || throw(ArgumentError("sets of chains differ"))
 
@@ -950,7 +968,7 @@ function _cat(::Val{3}, c1::Chains, args::Chains...)
     rng = range(c1)
     all(c -> range(c) == rng, args) || throw(ArgumentError("chain ranges differ"))
     nms = names(c1)
-    all(c -> names(c) == nms, args) || throw(ArgumentError("chain names differ"))
+    foreach(c -> _check_same_names(nms, names(c)), args)
 
     # concatenate all chains
     data = mapreduce(
