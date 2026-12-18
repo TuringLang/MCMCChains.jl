@@ -1,5 +1,10 @@
 # MCMCChains Changelog
 
+## 8.2.0
+
+- `Chains(output)` and `convert(Chains, output)` convert an `AbstractMCMC.SamplingOutput` to a `Chains`. Requires AbstractMCMC 5.19 or later.
+- `SamplingOutputChains` is removed: `SamplingOutputChains(output)` → `Chains(output)`; `chain.output` has no replacement, so keep `output`.
+
 ## 8.1.0
 
 - `SamplingOutputChains` wraps a `SamplingOutput` and preserves structured draws and iteration numbers when sliced. Requires AbstractMCMC 5.18 or later.
