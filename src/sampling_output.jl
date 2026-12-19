@@ -95,3 +95,59 @@ function Chains(output::SamplingOutput)
 end
 
 Base.convert(::Type{Chains}, output::SamplingOutput) = Chains(output)
+
+struct MCMCChainsTag end
+
+"""
+    Chains2
+
+The type of an `AbstractMCMC.SamplingOutput` that MCMCChains summarises and plots through
+[`Chains`](@ref), converting it on each call. `sample(...; chain_type = Chains2)` returns
+one.
+
+```jldoctest
+julia> using AbstractMCMC: AbstractMCMC, ParamsWithStats
+
+julia> draws = [ParamsWithStats((values = [float(i)], names = [:x]), (;)) for i in 1:4, _ in 1:2];
+
+julia> output = AbstractMCMC.from_samples(Chains2, draws);
+
+julia> output isa Chains2
+true
+
+julia> mean(output)[:x, :mean]
+2.5
+```
+"""
+const Chains2 = SamplingOutput{
+    T,
+    I,
+    S,
+    L,
+    A,
+    MCMCChainsTag,
+} where {
+    T,
+    I<:AbstractVector{<:Integer},
+    S<:Union{AbstractMCMC.SamplingStats,Missing},
+    L,
+    A<:AbstractMatrix{T},
+}
+# Base prints an alias only when it binds every type variable; `Chains2` binds only the tag.
+Base.show(io::IO, ::Type{Chains2}) = print(io, "Chains2")
+
+for f in (
+    :summarystats,
+    :quantile,
+    :mean,
+    :hpd,
+    :(MCMCDiagnosticTools.ess),
+    :(MCMCDiagnosticTools.rhat),
+    :(MCMCDiagnosticTools.mcse),
+)
+    @eval $f(output::Chains2; kw...) = $f(Chains(output); kw...)
+end
+Base.names(output::Chains2, args...) = names(Chains(output), args...)
+DataAPI.describe(io::IO, output::Chains2; kw...) = describe(io, Chains(output); kw...)
+DataAPI.describe(output::Chains2; kw...) = describe(stdout, output; kw...)
+@recipe f(output::Chains2, args...) = (Chains(output), args...)

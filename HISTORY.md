@@ -2,8 +2,10 @@
 
 ## 8.2.0
 
-- `Chains(output)` and `convert(Chains, output)` convert an `AbstractMCMC.SamplingOutput` to a `Chains`. Requires AbstractMCMC 5.19 or later.
+- `Chains(output)` and `convert(Chains, output)` convert an `AbstractMCMC.SamplingOutput` to a `Chains`.
 - `SamplingOutputChains` is removed: `SamplingOutputChains(output)` → `Chains(output)`; `chain.output` has no replacement, so keep `output`.
+- `sample(...; chain_type = Chains2)` returns an `AbstractMCMC.SamplingOutput` tagged with `MCMCChainsTag`, which `summarystats`, `mean`, `quantile`, `hpd`, `ess`, `rhat`, `mcse`, `names`, `describe` and `plot` accept by converting it with `Chains` on each call.
+- AbstractMCMC compat is now 5.20.
 
 ## 8.1.0
 
