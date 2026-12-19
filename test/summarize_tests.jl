@@ -1,5 +1,6 @@
 using MCMCChains, Tables, Test
 using Statistics: std
+using Random: Xoshiro
 
 @testset "Summarize to DataFrame tests" begin
     val = rand(1000, 8, 4)
@@ -63,6 +64,22 @@ using Statistics: std
     )
     @test three_parms_df_2[:, :parameters] == [:a, :b, :g]
     @test size(three_parms_df_2) == (3, 3)
+end
+
+@testset "per-chain summary diagnostics" begin
+    rng = Xoshiro(42)
+    c1 = Chains(randn(rng, 128), [:a]; info = (start_time = 0.0, stop_time = 1.0))
+    c2 = Chains(cumsum(randn(rng, 128)), [:a]; info = (start_time = 1.0, stop_time = 4.0))
+    selected = chainscat(c1, c2)[:, :, [2, 1]]
+    summaries = summarystats(selected; append_chains = false)
+    @test isequal(map(s -> s.nt, summaries), [summarystats(c2).nt, summarystats(c1).nt])
+
+    partly_timed = chainscat(c1, setinfo(c2, (;)))
+    timed_summaries = summarystats(partly_timed; append_chains = false)
+    @test isequal(
+        vec(convert(Array, timed_summaries)[:, end, :]),
+        [summaries[2][:a, :ess_per_sec], missing],
+    )
 end
 
 @testset "summary array conversion" begin

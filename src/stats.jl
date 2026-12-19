@@ -199,6 +199,7 @@ end
              digits = nothing,
              kwargs...])
 Print chain metadata, summary statistics, and quantiles. Use `describe(chains)` for REPL output to `stdout`, or specify `io` for other streams (e.g., file output).
+Pass `append_chains=false` to print separate tables for each chain.
 Set `digits` to a nonnegative integer to choose the decimal places shown in the summary and quantile tables.
 Boolean values are not accepted.
 """
@@ -217,13 +218,16 @@ function DataAPI.describe(
     end
     print(io, "Chains ", chains, ":\n\n", header(chains))
 
-    summstats = summarystats(chains; etype = etype, kwargs...)
-    println(io)
-    show(io, MIME("text/plain"), summstats)
+    _print_summary(io, summarystats(chains; etype = etype, kwargs...))
+    return _print_summary(io, quantile(chains; q = q, kwargs...))
+end
 
-    qs = quantile(chains; q = q, kwargs...)
-    println(io)
-    show(io, MIME("text/plain"), qs)
+function _print_summary(io, tables)
+    summaries = tables isa ChainDataFrame ? (tables,) : tables
+    for table in summaries
+        println(io)
+        show(io, MIME"text/plain"(), table)
+    end
 end
 
 # Convenience method for default IO
@@ -315,8 +319,8 @@ end
 Compute the mean, standard deviation, Monte Carlo standard error, bulk- and tail- effective
 sample size, and ``\\widehat{R}`` diagnostic for each parameter in the chain.
 
-Setting `append_chains=false` will return a vector of dataframes containing the summary
-statistics for each chain.
+Set `append_chains=false` to return a table for each chain. Its split R-hat compares
+segments of that chain. ESS per second uses the chain's own timing data when available.
 
 When estimating the effective sample size, autocorrelations are computed for at most `maxlag` lags.
 """
@@ -336,6 +340,29 @@ function summarystats(
     # Subset the chain.
     _chains = Chains(chains, _clean_sections(chains, sections))
 
+    if append_chains
+        return _summarystats(_chains, funs, func_names; autocov_method, maxlag, name)
+    end
+
+    starts = start_times(_chains)
+    stops = stop_times(_chains)
+    return map(enumerate(MCMCChains.chains(_chains))) do (i, id)
+        # Chain slices keep the original timing vectors.
+        start_time = id isa Integer ? get(starts, id, missing) : missing
+        stop_time = id isa Integer ? get(stops, id, missing) : missing
+        chain = setinfo(_chains[:, :, i], (; start_time, stop_time))
+        return _summarystats(
+            chain,
+            funs,
+            func_names;
+            autocov_method,
+            maxlag,
+            name = name * " (Chain $i)",
+        )
+    end
+end
+
+function _summarystats(_chains, funs, func_names; autocov_method, maxlag, name)
     # Calculate MCSE and ESS/R-hat separately.
     nt_additional = NamedTuple()
     try
@@ -389,15 +416,8 @@ function summarystats(
     )
 
     # Summarize.
-    summary_df = summarize(
-        _chains,
-        funs...;
-        func_names,
-        append_chains,
-        additional_df,
-        name,
-        sections = nothing,
-    )
+    summary_df =
+        summarize(_chains, funs...; func_names, additional_df, name, sections = nothing)
 
     return summary_df
 end

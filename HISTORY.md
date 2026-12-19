@@ -1,5 +1,10 @@
 # MCMCChains Changelog
 
+## 8.1.1
+
+- `summarystats` with `append_chains=false` computes diagnostics separately for each chain, using its timing for ESS per second.
+- `describe` with `append_chains=false` prints the values in each chain's summary and quantile tables.
+
 ## 8.1.0
 
 - `SamplingOutputChains` wraps a `SamplingOutput` and preserves structured draws and iteration numbers when sliced. Requires AbstractMCMC 5.18 or later.

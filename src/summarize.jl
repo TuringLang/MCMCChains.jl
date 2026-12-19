@@ -138,11 +138,8 @@ function Base.convert(::Type{Array{T}}, c::ChainDataFrame) where {T}
     return arr
 end
 
-function Base.convert(
-    ::Type{Array},
-    cs::Vector{ChainDataFrame{NamedTuple{K,V}}},
-) where {K,V}
-    T = promote_eltype_tuple_type(Base.tuple_type_tail(V))
+function Base.convert(::Type{Array}, cs::Vector{<:ChainDataFrame})
+    T = mapreduce(c -> promote_eltype_namedtuple_tail(c.nt), promote_type, cs)
     return convert(Array{T}, cs)
 end
 function Base.convert(::Type{Array{T}}, cs::Vector{<:ChainDataFrame}) where {T}
