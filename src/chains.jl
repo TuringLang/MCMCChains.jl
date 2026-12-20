@@ -896,9 +896,10 @@ AbstractMCMC.chainsstack(c::AbstractVector{<:Chains}) = AbstractMCMC.chainscat(c
 
 _cat(dim::Int, cs::Chains...) = _cat(Val(dim), cs...)
 
-function _check_same_names(nms1, nms2)
-    nms1 == nms2 && return nothing
-    differing = symdiff(nms1, nms2)
+function _check_same_names(cs::Chains...)
+    nms = map(names, cs)
+    allequal(nms) && return nothing
+    differing = setdiff(union(nms...), intersect(nms...))
     if isempty(differing)
         throw(ArgumentError("chain names differ: the parameters are in a different order"))
     end
@@ -921,8 +922,8 @@ function _cat(::Val{1}, c1::Chains, args::Chains...)
         first(c) > lastiter || throw(ArgumentError("iterations have to be sorted"))
         lastiter = last(c)
     end
+    _check_same_names(c1, args...)
     nms = names(c1)
-    foreach(c -> _check_same_names(nms, names(c)), args)
     chns = chains(c1)
     all(c -> chains(c) == chns, args) || throw(ArgumentError("sets of chains differ"))
 
@@ -967,8 +968,8 @@ function _cat(::Val{3}, c1::Chains, args::Chains...)
     # check inputs
     rng = range(c1)
     all(c -> range(c) == rng, args) || throw(ArgumentError("chain ranges differ"))
+    _check_same_names(c1, args...)
     nms = names(c1)
-    foreach(c -> _check_same_names(nms, names(c)), args)
 
     # concatenate all chains
     data = mapreduce(
