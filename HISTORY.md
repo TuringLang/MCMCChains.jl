@@ -1,8 +1,17 @@
 # MCMCChains Changelog
 
-## 8.1.1
+## 8.2.1
 
 - Joining chains with different parameters now says which parameters are not in all chains.
+
+## 8.2.0
+
+- `Chains(output)` and `convert(Chains, output)` convert an `AbstractMCMC.SamplingOutput` to a `Chains`.
+- `SamplingOutputChains` is removed: `SamplingOutputChains(output)` → `Chains(output)`; `chain.output` has no replacement, so keep `output`.
+- `sample(...; chain_type = Chains2)` returns an `AbstractMCMC.SamplingOutput` tagged with `MCMCChainsTag`, which `summarystats`, `mean`, `quantile`, `hpd`, `ess`, `rhat`, `mcse`, `names`, `describe` and `plot` accept by converting it with `Chains` on each call.
+- `StatsPlots.cornerplot` and `StatsPlots.cornerplot!` accept a `Chains2`.
+- `Chains(output)` accepts `NamedTuple` draws of real or `missing` values and vectors of them.
+- AbstractMCMC compat is now 5.20.
 
 ## 8.1.0
 

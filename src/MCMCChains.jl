@@ -37,7 +37,7 @@ import LinearAlgebra
 import Random
 import Statistics: std, cor, mean, var, mean!
 
-export Chains, chains, chainscat, chainsstack
+export Chains, Chains2, chains, chainscat, chainsstack
 export setrange, resetrange
 export set_section, get_params, sections, sort_sections, setinfo
 export replacenames, namesingroup, group
@@ -113,10 +113,7 @@ include("plots/plots.jl")
 include("tables.jl")
 include("rstar.jl")
 
-if pkgversion(AbstractMCMC) >= v"5.18.0"
-    include("sampling_output.jl")
-    export SamplingOutputChains
-end
+include("sampling_output.jl")
 
 function write_stancsv end
 function read_stancsv end
