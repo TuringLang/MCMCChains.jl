@@ -1,4 +1,5 @@
 import AbstractMCMC
+import StatsPlots
 
 @testset "Chains(::SamplingOutput)" begin
     shared = [:a, :b]
@@ -50,6 +51,12 @@ import AbstractMCMC
         draw = AbstractMCMC.ParamsWithStats((; values, names), (lp = -1.0,))
         @test_throws ArgumentError Chains(AbstractMCMC.SamplingOutput(fill(draw, 1, 1)))
     end
+
+    nt = [(a = (i, k) == (2, 1) ? missing : 1.0i, b = [i, -k]) for i = 1:3, k = 1:2]
+    c = Chains(AbstractMCMC.SamplingOutput(nt))
+    @test names(c) == [:a, Symbol("b[1]"), Symbol("b[2]")]
+    @test eltype(c.value) === Union{Missing,Float64}
+    @test isequal(c.value.data[:, :, 1], [1 1 -1; missing 2 -1; 3 3 -1])
 end
 
 @testset "MCMCChains-tagged SamplingOutput" begin
@@ -67,6 +74,10 @@ end
     @test MCMCChains.RecipesBase.apply_recipe(Dict{Symbol,Any}(), tagged)[1].args[1] isa
           Chains
     @test sprint(show, Chains2) == "Chains2"
+    corner = StatsPlots.cornerplot(tagged)
+    @test !isempty(corner.series_list)
+    @test StatsPlots.cornerplot!(corner, tagged) === corner
+    @test StatsPlots.cornerplot!(tagged) === corner
     ambiguous = Test.detect_ambiguities(MCMCChains; recursive = true)
     @test !any(a -> any(m -> endswith(string(m.file), "sampling_output.jl"), a), ambiguous)
 end
