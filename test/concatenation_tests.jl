@@ -225,33 +225,24 @@ end
 end
 
 @testset "chain names differ" begin
-    message(f) =
-        try
-            f()
-            ""
-        catch e
-            e isa ArgumentError ? e.msg : rethrow()
-        end
-
     chn = Chains(rand(10, 2, 1), ["x", "y[1]"])
     longer = Chains(rand(10, 3, 1), ["x", "y[1]", "y[2]"])
+    longest = Chains(rand(10, 4, 1), ["x", "y[1]", "y[2]", "y[3]"])
     reordered = Chains(rand(10, 2, 1), ["y[1]", "x"])
 
     # the parameter is named whichever chain it is missing from
-    for f in (
-        () -> chainscat(chn, longer),
-        () -> chainscat(longer, chn),
-        () -> chainsstack([chn, chn, longer]),
-        () -> vcat(chn, setrange(longer, 11:20)),
-    )
-        @test occursin("not in all chains: y[2].", message(f))
-    end
+    msg = "not in all chains: y[2]."
+    @test_throws msg chainscat(chn, longer)
+    @test_throws msg chainscat(longer, chn)
+    @test_throws msg chainsstack([chn, chn, longer])
+    @test_throws msg vcat(chn, setrange(longer, 11:20))
 
-    @test occursin("different order", message(() -> chainscat(chn, reordered)))
+    # every chain is compared, not only the first two that differ
+    @test_throws "not in all chains: y[2], y[3]." chainscat(chn, longer, longest)
+
+    @test_throws "different order" chainscat(chn, reordered)
 
     # long lists are cut
     many = Chains(rand(10, 22, 1), ["x"; ["y[$i]" for i = 1:21]])
-    msg = message(() -> chainscat(chn, many))
-    @test occursin("y[11], ... (20 in total)", msg)
-    @test !occursin("y[12]", msg)
+    @test_throws "y[10], y[11], ... (20 in total)." chainscat(chn, many)
 end
