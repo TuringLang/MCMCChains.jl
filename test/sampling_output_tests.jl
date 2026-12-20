@@ -71,8 +71,10 @@ end
     @test isequal(quantile(tagged; q = [0.5]).nt, quantile(chn; q = [0.5]).nt)
     @test names(tagged, :internals) == [:lp]
     @test describe(tagged) === nothing
-    @test MCMCChains.RecipesBase.apply_recipe(Dict{Symbol,Any}(), tagged)[1].args[1] isa
-          Chains
+    @test mean(tagged, :a) == mean(chn, :a)
+    @test isequal(mean(tagged, [:a]).nt, mean(chn, [:a]).nt)
+    @test length(StatsPlots.plot(tagged, :a).series_list) ==
+          length(StatsPlots.plot(chn, :a).series_list)
     @test sprint(show, Chains2) == "Chains2"
     corner = StatsPlots.cornerplot(tagged)
     @test !isempty(corner.series_list)

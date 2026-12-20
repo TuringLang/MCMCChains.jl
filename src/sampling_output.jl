@@ -156,6 +156,8 @@ for f in (
 )
     @eval $f(output::Chains2; kw...) = $f(Chains(output); kw...)
 end
+mean(output::Chains2, syms::Union{Symbol,AbstractString}) = mean(Chains(output), syms)
+mean(output::Chains2, syms::AbstractVector) = mean(Chains(output), syms)
 Base.names(output::Chains2, args...) = names(Chains(output), args...)
 DataAPI.describe(io::IO, output::Chains2; kw...) = describe(io, Chains(output); kw...)
 DataAPI.describe(output::Chains2; kw...) = describe(stdout, output; kw...)
