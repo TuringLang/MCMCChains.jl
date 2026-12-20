@@ -113,9 +113,8 @@ include("plots/plots.jl")
 include("tables.jl")
 include("rstar.jl")
 
-if pkgversion(AbstractMCMC) >= v"5.18.0"
+if pkgversion(AbstractMCMC) >= v"5.19.0"
     include("sampling_output.jl")
-    export SamplingOutputChains
 end
 
 function write_stancsv end

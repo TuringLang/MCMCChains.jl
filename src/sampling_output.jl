@@ -1,58 +1,97 @@
-using AbstractMCMC: SamplingOutput
+using AbstractMCMC: ParamsWithStats, SamplingOutput
+
+function AbstractMCMC.from_samples(
+    ::Type{Chains},
+    samples::AbstractMatrix{<:ParamsWithStats{<:NamedTuple{(:values, :names)}}},
+)
+    param_names, params = _flat_columns(map(s -> s.params, samples))
+    stat_names, stats = _flat_columns(map(s -> _flat(s.stats), samples))
+    clash = intersect(param_names, stat_names)
+    isempty(clash) ||
+        throw(ArgumentError("names $clash are both parameters and statistics"))
+    return Chains(
+        cat(params, stats; dims = 2),
+        vcat(param_names, stat_names),
+        (internals = stat_names,),
+    )
+end
+
+_flat(stats::NamedTuple{(:values, :names)}) = stats
+_flat(stats::NamedTuple) = (
+    values = collect(promote_type(map(typeof, values(stats))...), values(stats)),
+    names = keys(stats),
+)
+
+# Columns are the union of names in first-seen order; a draw lacking a name holds `missing`.
+function _flat_columns(draws::AbstractMatrix)
+    names = unique(Symbol[name for draw in draws for name in draw.names])
+    T = mapreduce(draw -> eltype(draw.values), promote_type, draws; init = Union{})
+    complete = all(draw -> length(draw.names) == length(names), draws)
+    dims = (size(draws, 1), length(names), size(draws, 2))
+    data = complete ? Array{T}(undef, dims) : Array{Union{Missing,T}}(missing, dims)
+    column = Dict(zip(names, eachindex(names)))
+    _fill_columns!(data, draws, column)
+    return names, data
+end
+
+function _fill_columns!(data, draws, column)
+    checked = nothing
+    for k in axes(draws, 2), i in axes(draws, 1)
+        draw = draws[i, k]
+        length(draw.names) == length(draw.values) ||
+            throw(ArgumentError("a draw needs one name per value"))
+        draw.names === checked ||
+            allunique(draw.names) ||
+            throw(ArgumentError("names $(draw.names) are not unique"))
+        checked = draw.names
+        for (name, value) in zip(draw.names, draw.values)
+            data[i, column[name], k] = value
+        end
+    end
+end
 
 """
-    SamplingOutputChains(output::AbstractMCMC.SamplingOutput)
+    Chains(output::AbstractMCMC.SamplingOutput)
 
-Wrap structured draws from a sampling run. The `output` field holds the supplied
-`SamplingOutput` and its sampler metadata, and can be passed to methods that accept
-`SamplingOutput`. Available with AbstractMCMC 5.18 or later.
+Copy the draws of a sampling run into a `Chains`. Each draw must be, or convert to,
+AbstractMCMC's flat form `ParamsWithStats{<:NamedTuple{(:values, :names)}}`. Parameters form
+the `:parameters` section and statistics the `:internals` section, and extras are dropped; a
+draw lacking a name holds `missing` in its column, and a name that is both a parameter and a
+statistic throws an `ArgumentError`. `range` returns the iteration numbers of `output`, and
+`info` holds `start_time`, `stop_time` and `samplerstate` when recorded, one per chain or a
+single value for one chain.
 
-Index by draw and chain position. Two integer indices return a draw. A selection of draws
-or chains wraps a view of the samples, and `range` returns their original iteration numbers.
-Saved sampler states still refer to the end of each original run.
-Use `AbstractMCMC.chainscat` to combine chains with matching iteration numbers.
+The result keeps no link back to `output`, so keep `output` for anything that needs the
+structured draws. `convert(Chains, output)` does the same.
 
 ```jldoctest
-julia> using AbstractMCMC: SamplingOutput
+julia> using AbstractMCMC: ParamsWithStats, SamplingOutput
 
-julia> output = SamplingOutput(reshape([(x = i,) for i in 1:3], 3, 1); iterations = 2:2:6);
+julia> draws = [ParamsWithStats((values = [0.5i], names = [:x]), (lp = -i,)) for i in 1:3, _ in 1:1];
 
-julia> chain = SamplingOutputChains(output);
+julia> chn = Chains(SamplingOutput(draws; iterations = 2:2:6));
 
-julia> chain[2, 1]
-(x = 2,)
+julia> names(chn, :internals)
+1-element Vector{Symbol}:
+ :lp
 
-julia> range(chain[1:2:3, :])
-2:4:6
+julia> range(chn)
+2:2:6
 ```
 """
-struct SamplingOutputChains{O<:SamplingOutput} <: AbstractMCMC.AbstractChains
-    output::O
+function Chains(output::SamplingOutput)
+    T = ParamsWithStats{<:NamedTuple{(:values, :names)}}
+    chn = AbstractMCMC.from_samples(Chains, AbstractMCMC.to_samples(T, output))
+    starts = map(s -> ismissing(s) ? missing : s.start, output.sampling_stats)
+    stops = map(s -> ismissing(s) ? missing : s.stop, output.sampling_stats)
+    info = (;)
+    for (key, values) in
+        ((:start_time, starts), (:stop_time, stops), (:samplerstate, output.sampler_states))
+        any(!ismissing, values) || continue
+        value = size(output, 2) == 1 ? only(values) : values
+        info = merge(info, NamedTuple{(key,)}((value,)))
+    end
+    return setinfo(setrange(chn, convert(AbstractVector{Int}, output.iterations)), info)
 end
 
-Base.size(chain::SamplingOutputChains, args...) = size(chain.output, args...)
-Base.firstindex(chain::SamplingOutputChains, dim::Integer) = firstindex(chain.output, dim)
-Base.lastindex(chain::SamplingOutputChains, dim::Integer) = lastindex(chain.output, dim)
-Base.range(chain::SamplingOutputChains) = chain.output.iterations
-
-Base.getindex(chain::SamplingOutputChains, draw::Integer, run::Integer) =
-    chain.output[draw, run]
-
-function Base.getindex(
-    chain::SamplingOutputChains,
-    draws::Union{Colon,Integer,AbstractVector{<:Integer}},
-    runs::Union{Colon,Integer,AbstractVector{<:Integer}},
-)
-    return SamplingOutputChains(chain.output[draws, runs])
-end
-
-function AbstractMCMC.chainscat(
-    chain::SamplingOutputChains,
-    chains::SamplingOutputChains...,
-)
-    outputs = map(c -> c.output, chains)
-    return SamplingOutputChains(AbstractMCMC.chainscat(chain.output, outputs...))
-end
-
-AbstractMCMC.chainsstack(chains::AbstractVector{<:SamplingOutputChains}) =
-    AbstractMCMC.chainscat(chains...)
+Base.convert(::Type{Chains}, output::SamplingOutput) = Chains(output)

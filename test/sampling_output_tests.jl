@@ -1,20 +1,55 @@
 import AbstractMCMC
 
-@testset "SamplingOutputChains" begin
-    if pkgversion(AbstractMCMC) >= v"5.18.0"
-        draws = [(x = [i, j],) for i = 1:3, j = 1:2]
-        chain = SamplingOutputChains(AbstractMCMC.SamplingOutput(draws; iterations = 3:2:7))
-        selected = chain[[begin, end], 2]
+@testset "Chains(::SamplingOutput)" begin
+    if pkgversion(AbstractMCMC) >= v"5.19.0"
+        shared = [:a, :b]
+        draws = [
+            AbstractMCMC.ParamsWithStats(
+                (values = [i, 10k], names = shared),
+                (lp = -i, step = 0.1),
+            ) for i = 1:4, k = 1:2
+        ]
+        stats = [AbstractMCMC.SamplingStats(1.0, 2.0, 1.0), missing]
+        so = AbstractMCMC.SamplingOutput(
+            draws;
+            sampling_stats = stats,
+            sampler_states = [:s1, :s2],
+        )
+        chn = Chains(so)
+        @test isequal(convert(Chains, so).value, chn.value)
+        @test eltype(chn.value) === Float64
+        @test chn.value.data[:, :, 2] == [1:4 fill(20, 4) -(1:4) fill(0.1, 4)]
+        @test isequal(
+            chn.info,
+            (
+                start_time = [1.0, missing],
+                stop_time = [2.0, missing],
+                samplerstate = [:s1, :s2],
+            ),
+        )
 
-        @test size(selected) == (2, 1)
-        @test range(selected) == [3, 7]
-        @test selected[2, 1] === draws[3, 2]
-        @test parent(selected.output.samples) === draws
+        flat = [
+            AbstractMCMC.ParamsWithStats(
+                (values = [1.0], names = [:a]),
+                (lp = -1, acc = missing),
+            ),
+            AbstractMCMC.ParamsWithStats(
+                (values = [2.0], names = [:b]),
+                (values = [0.5], names = [:acc]),
+            ),
+        ]
+        c = Chains(AbstractMCMC.SamplingOutput(reshape(flat, 2, 1); sampler_states = [:s]))
+        @test names(c) == [:a, :b, :lp, :acc]
+        @test isequal(
+            c.value.data[:, :, 1],
+            [1.0 missing -1.0 missing; missing 2.0 missing 0.5],
+        )
+        @test c.info == (samplerstate = :s,)
 
-        parts = [chain[:, 1], chain[:, 2]]
-        @test AbstractMCMC.chainscat(parts...) isa SamplingOutputChains
-        @test AbstractMCMC.chainsstack(parts) isa SamplingOutputChains
-    else
-        @test !isdefined(MCMCChains, :SamplingOutputChains)
+        # A name shared by parameters and statistics, repeated, or without a value.
+        for (values, names) in (([1.0], [:lp]), ([1.0, 2.0], [:a, :a]), ([1.0, 2.0], [:a]))
+            draw = AbstractMCMC.ParamsWithStats((; values, names), (lp = -1.0,))
+            @test_throws ArgumentError Chains(AbstractMCMC.SamplingOutput(fill(draw, 1, 1)))
+        end
     end
 end
