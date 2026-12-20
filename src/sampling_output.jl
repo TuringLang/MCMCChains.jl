@@ -57,9 +57,12 @@ Copy the draws of a sampling run into a `Chains`. Each draw must be, or convert 
 AbstractMCMC's flat form `ParamsWithStats{<:NamedTuple{(:values, :names)}}`. Parameters form
 the `:parameters` section and statistics the `:internals` section, and extras are dropped; a
 draw lacking a name holds `missing` in its column, and a name that is both a parameter and a
-statistic throws an `ArgumentError`. `range` returns the iteration numbers of `output`, and
-`info` holds `start_time`, `stop_time` and `samplerstate` when recorded, one per chain or a
-single value for one chain.
+statistic throws an `ArgumentError`. A draw may instead be a `NamedTuple` of real or
+`missing` values and vectors of them, read as `hcat(chain, draws)` reads it: every draw has
+the same names and vector lengths, all are parameters, and an entry `x` holding a vector
+gives the columns `x[1]`, `x[2]`, and so on. `range` returns the iteration numbers of
+`output`, and `info` holds `start_time`, `stop_time` and `samplerstate` when recorded, one
+per chain or a single value for one chain.
 
 The result keeps no link back to `output`, so keep `output` for anything that needs the
 structured draws. `convert(Chains, output)` does the same.
@@ -80,8 +83,14 @@ julia> range(chn)
 ```
 """
 function Chains(output::SamplingOutput)
-    T = ParamsWithStats{<:NamedTuple{(:values, :names)}}
-    chn = AbstractMCMC.from_samples(Chains, AbstractMCMC.to_samples(T, output))
+    chn = if output isa SamplingOutput{<:NamedTuple}
+        # The empty chain's `Union{}` element type promotes to that of the draws.
+        blank = Chains(Array{Union{}}(undef, size(output, 1), 0, size(output, 2)), Symbol[])
+        hcat(blank, output.samples)
+    else
+        T = ParamsWithStats{<:NamedTuple{(:values, :names)}}
+        AbstractMCMC.from_samples(Chains, AbstractMCMC.to_samples(T, output))
+    end
     starts = map(s -> ismissing(s) ? missing : s.start, output.sampling_stats)
     stops = map(s -> ismissing(s) ? missing : s.stop, output.sampling_stats)
     info = (;)
@@ -95,3 +104,61 @@ function Chains(output::SamplingOutput)
 end
 
 Base.convert(::Type{Chains}, output::SamplingOutput) = Chains(output)
+
+struct MCMCChainsTag end
+
+"""
+    Chains2
+
+The type of an `AbstractMCMC.SamplingOutput` that MCMCChains summarises and plots, including
+with `StatsPlots.cornerplot`, through [`Chains`](@ref), converting it on each call.
+`sample(...; chain_type = Chains2)` returns one.
+
+```jldoctest
+julia> using AbstractMCMC: AbstractMCMC, ParamsWithStats
+
+julia> draws = [ParamsWithStats((values = [float(i)], names = [:x]), (;)) for i in 1:4, _ in 1:2];
+
+julia> output = AbstractMCMC.from_samples(Chains2, draws);
+
+julia> output isa Chains2
+true
+
+julia> mean(output)[:x, :mean]
+2.5
+```
+"""
+const Chains2 = SamplingOutput{
+    T,
+    I,
+    S,
+    L,
+    A,
+    MCMCChainsTag,
+} where {
+    T,
+    I<:AbstractVector{<:Integer},
+    S<:Union{AbstractMCMC.SamplingStats,Missing},
+    L,
+    A<:AbstractMatrix{T},
+}
+# Base prints an alias only when it binds every type variable; `Chains2` binds only the tag.
+Base.show(io::IO, ::Type{Chains2}) = print(io, "Chains2")
+
+for f in (
+    :summarystats,
+    :quantile,
+    :mean,
+    :hpd,
+    :(MCMCDiagnosticTools.ess),
+    :(MCMCDiagnosticTools.rhat),
+    :(MCMCDiagnosticTools.mcse),
+)
+    @eval $f(output::Chains2; kw...) = $f(Chains(output); kw...)
+end
+mean(output::Chains2, syms::Union{Symbol,AbstractString}) = mean(Chains(output), syms)
+mean(output::Chains2, syms::AbstractVector) = mean(Chains(output), syms)
+Base.names(output::Chains2, args...) = names(Chains(output), args...)
+DataAPI.describe(io::IO, output::Chains2; kw...) = describe(io, Chains(output); kw...)
+DataAPI.describe(output::Chains2; kw...) = describe(stdout, output; kw...)
+@recipe f(output::Chains2, args...) = (Chains(output), args...)

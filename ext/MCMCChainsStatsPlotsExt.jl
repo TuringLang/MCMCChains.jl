@@ -56,4 +56,11 @@ function StatsPlots.cornerplot!(
     return StatsPlots.cornerplot!(p, data; _corner_kwargs(labels, kwargs)...)
 end
 
+StatsPlots.cornerplot(output::Chains2, args...; kwargs...) =
+    StatsPlots.cornerplot(Chains(output), args...; kwargs...)
+StatsPlots.cornerplot!(output::Chains2, args...; kwargs...) =
+    StatsPlots.cornerplot!(Chains(output), args...; kwargs...)
+StatsPlots.cornerplot!(p::StatsPlots.Plots.Plot, output::Chains2, args...; kwargs...) =
+    StatsPlots.cornerplot!(p, Chains(output), args...; kwargs...)
+
 end
