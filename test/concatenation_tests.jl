@@ -49,11 +49,12 @@ end
     # incorrect iterations
     @test_throws ArgumentError vcat(chn, Chains(rand(2, 5, 2)))
 
-    # incorrect names
-    @test_throws ArgumentError vcat(
-        chn,
-        Chains(rand(10, 5, 2), ["a", "b", "c", "d", "f"]; start = 11),
-    )
+    # different names
+    chn_f = Chains(rand(5, 5, 2), ["a", "b", "c", "d", "f"]; start = 11)
+    chn_af = @test_logs (:info, r"lacking e, f hold `missing`") vcat(chn, chn_f)
+    @test names(chn_af) == [:a, :b, :c, :d, :e, :f]
+    @test all(ismissing, chn_af[11:15, :e, :])
+    @test chn_af[11:15, :f, :].data == chn_f[:, :f, :].data
 
     # incorrect number of chains
     @test_throws ArgumentError vcat(
@@ -152,8 +153,14 @@ end
     @test_throws ArgumentError chainscat(chn, Chains(rand(10, 3, 2); start = 2))
     @test_throws ArgumentError chainscat(chn, Chains(rand(10, 3, 2); thin = 2))
 
-    # incorrect names
-    @test_throws ArgumentError chainscat(chn, Chains(rand(10, 3, 2), ["d", "e", "f"]))
+    # different names
+    chn_d = Chains(rand(10, 3, 2), ["d", "b", "a"], Dict(:internal => ["d"]))
+    chn_ad = @test_logs (:info, r"lacking c, d hold `missing`") chainscat(chn, chn_d)
+    @test names(chn_ad) == [:a, :b, :c, :d]
+    @test chn_ad.name_map == (parameters = [:a, :b], internal = [:c, :d])
+    @test all(ismissing, chn_ad[:, :d, 1:3])
+    @test all(ismissing, chn_ad[:, :c, 4:5])
+    @test chn_ad[:, [:a, :b, :d], 4:5].value.data == chn_d[:, [:a, :b, :d], :].value.data
 
     # concatenate two chains
     chn2 = chainscat(chn, chn1)

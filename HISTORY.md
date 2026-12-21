@@ -1,5 +1,9 @@
 # MCMCChains Changelog
 
+## 8.3.0
+
+- `chainscat`, `chainsstack` and `vcat` join chains whose names differ. The result has the union of the names, a chain lacking a name holds `missing` in its column, and an `@info` message lists those names.
+
 ## 8.2.0
 
 - `Chains(output)` and `convert(Chains, output)` convert an `AbstractMCMC.SamplingOutput` to a `Chains`.
