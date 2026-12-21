@@ -51,7 +51,7 @@ end
 
     # different names
     chn_f = Chains(rand(5, 5, 2), ["a", "b", "c", "d", "f"]; start = 11)
-    chn_af = vcat(chn, chn_f)
+    chn_af = @test_logs (:info, r"lacking e, f hold `missing`") vcat(chn, chn_f)
     @test names(chn_af) == [:a, :b, :c, :d, :e, :f]
     @test all(ismissing, chn_af[11:15, :e, :])
     @test chn_af[11:15, :f, :].data == chn_f[:, :f, :].data
@@ -155,7 +155,7 @@ end
 
     # different names
     chn_d = Chains(rand(10, 3, 2), ["d", "b", "a"], Dict(:internal => ["d"]))
-    chn_ad = chainscat(chn, chn_d)
+    chn_ad = @test_logs (:info, r"lacking c, d hold `missing`") chainscat(chn, chn_d)
     @test names(chn_ad) == [:a, :b, :c, :d]
     @test chn_ad.name_map == (parameters = [:a, :b], internal = [:c, :d])
     @test all(ismissing, chn_ad[:, :d, 1:3])

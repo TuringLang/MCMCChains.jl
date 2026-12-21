@@ -2,7 +2,7 @@
 
 ## 8.3.0
 
-- `chainscat`, `chainsstack` and `vcat` join chains whose names differ: the result has the union of the names, and a chain lacking a name holds `missing` in its column.
+- `chainscat`, `chainsstack` and `vcat` join chains whose names differ. The result has the union of the names, a chain lacking a name holds `missing` in its column, and an `@info` message lists those names.
 
 ## 8.2.0
 

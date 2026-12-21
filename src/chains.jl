@@ -907,6 +907,9 @@ function _join_names(c1::Chains, args::Chains...)
         nms = vcat(nms, added)
         name_map = merge_union(name_map, map(section -> intersect(section, added), c.name_map))
     end
+    filled = setdiff(nms, intersect(names(c1), map(names, args)...))
+    isempty(filled) ||
+        @info "Chains lacking $(join(filled, ", ")) hold `missing` in the joined chain."
     return nms, name_map
 end
 
