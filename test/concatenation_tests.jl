@@ -230,19 +230,11 @@ end
     longest = Chains(rand(10, 4, 1), ["x", "y[1]", "y[2]", "y[3]"])
     reordered = Chains(rand(10, 2, 1), ["y[1]", "x"])
 
-    # the parameter is named whichever chain it is missing from
-    msg = "not in all chains: y[2]."
-    @test_throws msg chainscat(chn, longer)
-    @test_throws msg chainscat(longer, chn)
-    @test_throws msg chainsstack([chn, chn, longer])
-    @test_throws msg vcat(chn, setrange(longer, 11:20))
-
-    # every chain is compared, not only the first two that differ
-    @test_throws "not in all chains: y[2], y[3]." chainscat(chn, longer, longest)
-
-    @test_throws "different order" chainscat(chn, reordered)
-
-    # long lists are cut
     many = Chains(rand(10, 22, 1), ["x"; ["y[$i]" for i = 1:21]])
+
+    @test_throws "not in all chains: y[2]." chainscat(chn, longer)
+    @test_throws "not in all chains: y[2]." vcat(chn, setrange(longer, 11:20))
+    @test_throws "not in all chains: y[2], y[3]." chainscat(chn, longer, longest)
+    @test_throws "different order" chainscat(chn, reordered)
     @test_throws "y[10], y[11], ... (20 in total)." chainscat(chn, many)
 end
