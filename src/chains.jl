@@ -905,7 +905,8 @@ function _join_names(c1::Chains, args::Chains...)
         added = setdiff(names(c), nms)
         isempty(added) && continue
         nms = vcat(nms, added)
-        name_map = merge_union(name_map, map(section -> intersect(section, added), c.name_map))
+        name_map =
+            merge_union(name_map, map(section -> intersect(section, added), c.name_map))
     end
     filled = setdiff(nms, intersect(names(c1), map(names, args)...))
     isempty(filled) ||
