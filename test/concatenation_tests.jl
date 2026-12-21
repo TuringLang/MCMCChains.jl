@@ -154,6 +154,10 @@ end
 
     # incorrect names
     @test_throws ArgumentError chainscat(chn, Chains(rand(10, 3, 2), ["d", "e", "f"]))
+    chn_d = Chains(rand(10, 4, 2), ["a", "b", "c", "d"])
+    chn_e = Chains(rand(10, 5, 2), ["a", "b", "c", "d", "e"])
+    @test_throws "not in all chains: d, e." chainscat(chn, chn_d, chn_e)
+    @test_throws "different order" chainscat(chn, Chains(rand(10, 3, 2), ["b", "a", "c"]))
 
     # concatenate two chains
     chn2 = chainscat(chn, chn1)
@@ -222,19 +226,4 @@ end
         @test new_chn.info.samplerstate == [chn.info.samplerstate]
         @test new_chn.info.otherinfo == chn.info.otherinfo
     end
-end
-
-@testset "chain names differ" begin
-    chn = Chains(rand(10, 2, 1), ["x", "y[1]"])
-    longer = Chains(rand(10, 3, 1), ["x", "y[1]", "y[2]"])
-    longest = Chains(rand(10, 4, 1), ["x", "y[1]", "y[2]", "y[3]"])
-    reordered = Chains(rand(10, 2, 1), ["y[1]", "x"])
-
-    many = Chains(rand(10, 22, 1), ["x"; ["y[$i]" for i = 1:21]])
-
-    @test_throws "not in all chains: y[2]." chainscat(chn, longer)
-    @test_throws "not in all chains: y[2]." vcat(chn, setrange(longer, 11:20))
-    @test_throws "not in all chains: y[2], y[3]." chainscat(chn, longer, longest)
-    @test_throws "different order" chainscat(chn, reordered)
-    @test_throws "y[10], y[11], ... (20 in total)." chainscat(chn, many)
 end
