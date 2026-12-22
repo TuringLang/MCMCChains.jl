@@ -896,6 +896,33 @@ AbstractMCMC.chainsstack(c::AbstractVector{<:Chains}) = AbstractMCMC.chainscat(c
 
 _cat(dim::Int, cs::Chains...) = _cat(Val(dim), cs...)
 
+# A name keeps the section of the first chain that has it.
+function _join_names(c1::Chains, args::Chains...)
+    nms = names(c1)
+    name_map = c1.name_map
+    for c in args
+        added = setdiff(names(c), nms)
+        isempty(added) && continue
+        nms = vcat(nms, added)
+        name_map =
+            merge_union(name_map, map(section -> intersect(section, added), c.name_map))
+    end
+    filled = setdiff(nms, intersect(names(c1), map(names, args)...))
+    isempty(filled) ||
+        @info "Chains lacking $(join(filled, ", ")) hold `missing` in the joined chain."
+    return nms, name_map
+end
+
+function _aligned_data(c::Chains, nms)
+    names(c) == nms && return c.value.data
+    data = c.value.data
+    lacking = setdiff(nms, names(c))
+    if !isempty(lacking)
+        data = hcat(data, fill(missing, size(c, 1), length(lacking), size(c, 3)))
+    end
+    return data[:, Int.(indexin(nms, vcat(names(c), lacking))), :]
+end
+
 function _cat(::Val{1}, c1::Chains, args::Chains...)
     # check inputs
     lastiter = last(c1)
@@ -903,13 +930,12 @@ function _cat(::Val{1}, c1::Chains, args::Chains...)
         first(c) > lastiter || throw(ArgumentError("iterations have to be sorted"))
         lastiter = last(c)
     end
-    nms = names(c1)
-    all(c -> names(c) == nms, args) || throw(ArgumentError("chain names differ"))
     chns = chains(c1)
     all(c -> chains(c) == chns, args) || throw(ArgumentError("sets of chains differ"))
+    nms, name_map = _join_names(c1, args...)
 
     # concatenate all chains
-    data = mapreduce(c -> c.value.data, vcat, args; init = c1.value.data)
+    data = mapreduce(c -> _aligned_data(c, nms), vcat, (c1, args...))
     value = AxisArray(
         data;
         iter = mapreduce(range, vcat, args; init = range(c1)),
@@ -917,7 +943,7 @@ function _cat(::Val{1}, c1::Chains, args::Chains...)
         chain = chns,
     )
 
-    return Chains(value, missing, c1.name_map, c1.info)
+    return Chains(value, missing, name_map, c1.info)
 end
 
 function _cat(::Val{2}, c1::Chains, args::Chains...)
@@ -949,16 +975,11 @@ function _cat(::Val{3}, c1::Chains, args::Chains...)
     # check inputs
     rng = range(c1)
     all(c -> range(c) == rng, args) || throw(ArgumentError("chain ranges differ"))
-    nms = names(c1)
-    all(c -> names(c) == nms, args) || throw(ArgumentError("chain names differ"))
+    nms, name_map = _join_names(c1, args...)
 
     # concatenate all chains
-    data = mapreduce(
-        c -> c.value.data,
-        (x, y) -> cat(x, y; dims = 3),
-        args;
-        init = c1.value.data,
-    )
+    data =
+        mapreduce(c -> _aligned_data(c, nms), (x, y) -> cat(x, y; dims = 3), (c1, args...))
     value = AxisArray(data; iter = rng, var = nms, chain = 1:size(data, 3))
 
     # Concatenate times, if available
@@ -991,7 +1012,7 @@ function _cat(::Val{3}, c1::Chains, args::Chains...)
     new_info =
         merge(new_info, (start_time = starts, stop_time = stops, samplerstate = spl_states))
 
-    return Chains(value, missing, c1.name_map, new_info)
+    return Chains(value, missing, name_map, new_info)
 end
 
 """

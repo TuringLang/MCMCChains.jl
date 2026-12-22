@@ -119,4 +119,4 @@ Logging.disable_logging(Logging.Warn)
 end
 
 # Reset log level.
-Logging.disable_logging(level)
+Logging.disable_logging(level - 1)

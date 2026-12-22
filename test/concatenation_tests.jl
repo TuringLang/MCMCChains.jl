@@ -49,11 +49,9 @@ end
     # incorrect iterations
     @test_throws ArgumentError vcat(chn, Chains(rand(2, 5, 2)))
 
-    # incorrect names
-    @test_throws ArgumentError vcat(
-        chn,
-        Chains(rand(10, 5, 2), ["a", "b", "c", "d", "f"]; start = 11),
-    )
+    # different names
+    chn_f = Chains(rand(5, 1, 2), ["f"]; start = 11)
+    @test vcat(chn, chn_f).name_map == (parameters = [:a, :b, :c, :f], internal = [:d, :e])
 
     # incorrect number of chains
     @test_throws ArgumentError vcat(
@@ -152,8 +150,19 @@ end
     @test_throws ArgumentError chainscat(chn, Chains(rand(10, 3, 2); start = 2))
     @test_throws ArgumentError chainscat(chn, Chains(rand(10, 3, 2); thin = 2))
 
-    # incorrect names
-    @test_throws ArgumentError chainscat(chn, Chains(rand(10, 3, 2), ["d", "e", "f"]))
+    # different names
+    chn_d = Chains(rand(10, 2, 2), ["d", "a"], Dict(:internal => ["d"]))
+    chn_ad = @test_logs (:info, r"lacking b, c, d hold `missing`") chainscat(chn, chn_d)
+    @test chn_ad.name_map == (parameters = [:a, :b], internal = [:c, :d])
+    @test isequal(
+        chn_ad[:, [:d, :a, :b, :c], 4:5].value.data,
+        hcat(chn_d.value.data, fill(missing, 10, 2, 2)),
+    )
+
+    # same names in a different order
+    chn_cab = chainscat(chn, chn[:, [:c, :a, :b], :])
+    @test chn_cab.value == chainscat(chn, chn).value
+    @test eltype(chn_cab.value) == Float64
 
     # concatenate two chains
     chn2 = chainscat(chn, chn1)
