@@ -896,8 +896,7 @@ AbstractMCMC.chainsstack(c::AbstractVector{<:Chains}) = AbstractMCMC.chainscat(c
 
 _cat(dim::Int, cs::Chains...) = _cat(Val(dim), cs...)
 
-# The union of the names in first-seen order. A name keeps the section of the first chain
-# that has it.
+# A name keeps the section of the first chain that has it.
 function _join_names(c1::Chains, args::Chains...)
     nms = names(c1)
     name_map = c1.name_map
@@ -914,7 +913,6 @@ function _join_names(c1::Chains, args::Chains...)
     return nms, name_map
 end
 
-# The values of `c` with one column per name in `nms`. A name `c` lacks holds `missing`.
 function _aligned_data(c::Chains, nms)
     names(c) == nms && return c.value.data
     dims = (size(c, 1), length(nms), size(c, 3))
