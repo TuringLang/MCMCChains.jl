@@ -51,8 +51,7 @@ end
 
     # different names
     chn_f = Chains(rand(5, 1, 2), ["f"]; start = 11)
-    @test vcat(chn, chn_f).name_map ==
-          (parameters = [:a, :b, :c, :f], internal = [:d, :e])
+    @test vcat(chn, chn_f).name_map == (parameters = [:a, :b, :c, :f], internal = [:d, :e])
 
     # incorrect number of chains
     @test_throws ArgumentError vcat(
@@ -159,6 +158,11 @@ end
         chn_ad[:, [:d, :a, :b, :c], 4:5].value.data,
         hcat(chn_d.value.data, fill(missing, 10, 2, 2)),
     )
+
+    # same names in a different order
+    chn_cab = chainscat(chn, chn[:, [:c, :a, :b], :])
+    @test chn_cab.value == chainscat(chn, chn).value
+    @test eltype(chn_cab.value) == Float64
 
     # concatenate two chains
     chn2 = chainscat(chn, chn1)

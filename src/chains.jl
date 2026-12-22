@@ -915,11 +915,12 @@ end
 
 function _aligned_data(c::Chains, nms)
     names(c) == nms && return c.value.data
-    dims = (size(c, 1), length(nms), size(c, 3))
-    data = Array{Union{Missing,eltype(c.value.data)}}(missing, dims)
-    column = Dict(zip(nms, eachindex(nms)))
-    data[:, [column[name] for name in names(c)], :] = c.value.data
-    return data
+    data = c.value.data
+    lacking = setdiff(nms, names(c))
+    if !isempty(lacking)
+        data = hcat(data, fill(missing, size(c, 1), length(lacking), size(c, 3)))
+    end
+    return data[:, Int.(indexin(nms, vcat(names(c), lacking))), :]
 end
 
 function _cat(::Val{1}, c1::Chains, args::Chains...)
