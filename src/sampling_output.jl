@@ -65,7 +65,7 @@ gives the columns `x[1]`, `x[2]`, and so on. `range` returns the iteration numbe
 per chain or a single value for one chain.
 
 The result keeps no link back to `output`, so keep `output` for anything that needs the
-structured draws. `convert(Chains, output)` does the same.
+structured draws. `AbstractMCMC.from_samples(Chains, output)` does the same.
 
 ```jldoctest
 julia> using AbstractMCMC: ParamsWithStats, SamplingOutput
@@ -103,6 +103,7 @@ function Chains(output::SamplingOutput)
     return setinfo(setrange(chn, convert(AbstractVector{Int}, output.iterations)), info)
 end
 
+AbstractMCMC.from_samples(::Type{Chains}, output::SamplingOutput) = Chains(output)
 Base.convert(::Type{Chains}, output::SamplingOutput) = Chains(output)
 
 struct MCMCChainsTag end
