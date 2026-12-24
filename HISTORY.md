@@ -2,7 +2,7 @@
 
 ## 8.4.0
 
-- `AbstractMCMC.from_samples(Chains, output)` converts a `SamplingOutput` to `Chains`, preserving names, iteration numbers and metadata (#XXX).
+- `AbstractMCMC.from_samples(Chains, output)` converts a `SamplingOutput` to `Chains`, preserving names, iteration numbers and metadata (#556).
 
 ## 8.3.0
 
