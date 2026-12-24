@@ -16,7 +16,15 @@ import StatsPlots
         sampler_states = [:s1, :s2],
     )
     chn = Chains(so)
-    @test isequal(convert(Chains, so).value, chn.value)
+    @test isequal(AbstractMCMC.from_samples(Chains, so).value, chn.value)
+    converted = @test_deprecated r"from_samples" convert(Chains, so)
+    @test isequal(
+        (range(converted), converted.info, converted.value),
+        (range(chn), chn.info, chn.value),
+    )
+    tagged = Chains2(so)
+    @test tagged isa Chains2
+    @test Chains2(tagged) === tagged
     @test eltype(chn.value) === Float64
     @test chn.value.data[:, :, 2] == [1:4 fill(20, 4) -(1:4) fill(0.1, 4)]
     @test isequal(

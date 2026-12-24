@@ -1,5 +1,9 @@
 # MCMCChains Changelog
 
+## 8.4.1
+
+- `convert(Chains, output)` is deprecated in favour of `AbstractMCMC.from_samples(Chains, output)`, and `Chains2(output)` tags an existing `SamplingOutput`. Requires AbstractMCMC 5.22 (#XXX).
+
 ## 8.4.0
 
 - `AbstractMCMC.from_samples(Chains, output)` converts a `SamplingOutput` to `Chains`, preserving names, iteration numbers and metadata (#556).

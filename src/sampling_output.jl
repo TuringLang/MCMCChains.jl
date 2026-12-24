@@ -104,7 +104,6 @@ function Chains(output::SamplingOutput)
 end
 
 AbstractMCMC.from_samples(::Type{Chains}, output::SamplingOutput) = Chains(output)
-Base.convert(::Type{Chains}, output::SamplingOutput) = Chains(output)
 
 struct MCMCChainsTag end
 
@@ -113,7 +112,8 @@ struct MCMCChainsTag end
 
 The type of an `AbstractMCMC.SamplingOutput` that MCMCChains summarises and plots, including
 with `StatsPlots.cornerplot`, through [`Chains`](@ref), converting it on each call.
-`sample(...; chain_type = Chains2)` returns one.
+`sample(...; chain_type = Chains2)` returns one; `Chains2(output)` tags an existing
+`SamplingOutput`.
 
 ```jldoctest
 julia> using AbstractMCMC: AbstractMCMC, ParamsWithStats
@@ -143,6 +143,8 @@ const Chains2 = SamplingOutput{
     L,
     A<:AbstractMatrix{T},
 }
+Chains2(output::SamplingOutput) = AbstractMCMC.from_samples(Chains2, output)
+
 # Base prints an alias only when it binds every type variable; `Chains2` binds only the tag.
 Base.show(io::IO, ::Type{Chains2}) = print(io, "Chains2")
 
