@@ -54,6 +54,10 @@ import StatsPlots
 
     nt = [(a = (i, k) == (2, 1) ? missing : 1.0i, b = [i, -k]) for i = 1:3, k = 1:2]
     c = Chains(AbstractMCMC.SamplingOutput(nt))
+    @test isequal(
+        AbstractMCMC.from_samples(Chains, AbstractMCMC.SamplingOutput(nt)).info,
+        c.info,
+    )
     @test names(c) == [:a, Symbol("b[1]"), Symbol("b[2]")]
     @test eltype(c.value) === Union{Missing,Float64}
     @test isequal(c.value.data[:, :, 1], [1 1 -1; missing 2 -1; 3 3 -1])

@@ -1,5 +1,9 @@
 # MCMCChains Changelog
 
+## 8.4.0
+
+- `AbstractMCMC.from_samples(Chains, output)` converts a `SamplingOutput` to `Chains`, preserving names, iteration numbers and metadata (#XXX).
+
 ## 8.3.0
 
 - `chainscat`, `chainsstack` and `vcat` join chains whose names differ. The result has the union of the names, a chain lacking a name holds `missing` in its column, and an `@info` message lists those names.
